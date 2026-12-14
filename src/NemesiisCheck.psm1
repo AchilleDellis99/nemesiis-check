@@ -164,17 +164,6 @@ function Get-Verdict {
     }
 }
 
-function New-Unverified([string]$Name, [string]$Address, [string]$Detail, [string]$Server) {
-    $iis = $Server -match 'Microsoft-IIS'
-    [pscustomobject]@{
-        Stato = 'NON VERIFICATO'; PC = $Name; Indirizzo = $Address; Windows = '?'
-        IIS = $(if ($iis) { "Si, visto in rete ($Server)" } else { '?' }); NemesIIS = '?'; IIS2Bleed = '?'; UltimoAggiornamento = ''
-        Dettagli = $Detail
-        CosaFare = $(if ($iis) { "PRIORITA' ALTA: ha un server web IIS. Apri questo programma su quel PC e premi 'Controlla questo PC'." }
-                     else { "Se e' un PC Windows, apri questo programma su quel PC e premi 'Controlla questo PC'." })
-    }
-}
-
 function Test-PrivateAddress([string]$Ip) {
     $b = ([Net.IPAddress]::Parse($Ip)).GetAddressBytes()
     return ($b[0] -eq 10) -or ($b[0] -eq 192 -and $b[1] -eq 168) -or ($b[0] -eq 172 -and $b[1] -ge 16 -and $b[1] -le 31)
@@ -233,15 +222,16 @@ function Find-Hosts([string[]]$Ips, [int]$TimeoutMs = 1000, [scriptblock]$OnStep
             }
         })
         Start-Sleep -Milliseconds ($TimeoutMs + 200)
-        $up = @{}
+        $up = @{}; $ttl = @{}
         foreach ($t in $tries) {
             if ([string]$t.Task.Status -eq 'RanToCompletion' -and ($t.Port -or [string]$t.Task.Result.Status -eq 'Success')) {
                 $up[$t.Ip] = @($up[$t.Ip]) + $t.Port
+                if (-not $t.Port -and $t.Task.Result.Options) { $ttl[$t.Ip] = $t.Task.Result.Options.Ttl }
             }
             try { $t.Obj.Dispose() } catch { }
         }
         foreach ($ip in $group) {
-            if ($up.ContainsKey($ip)) { [pscustomobject]@{ Ip = $ip; Ports = @($up[$ip] | Where-Object { $_ }) } }
+            if ($up.ContainsKey($ip)) { [pscustomobject]@{ Ip = $ip; Ttl = [int]$ttl[$ip]; Ports = @($up[$ip] | Where-Object { $_ }) } }
         }
     }
 }
@@ -267,64 +257,12 @@ function Get-WebServer([string]$Ip, [int]$Port) {
 
 function Invoke-LocalCheck { Get-Verdict -Info (& $script:Collector) -Address 'questo PC' }
 
-function Invoke-NetworkCheck {
-    param([string]$Network, $Credential, [scriptblock]$Progress = { })
-
-    $ips = @(Expand-Network $Network)
-    $mine = @([Net.Dns]::GetHostAddresses([Net.Dns]::GetHostName()) | ForEach-Object { $_.ToString() })
-    Invoke-LocalCheck
-
-    $found = @(Find-Hosts -Ips $ips -OnStep { param($a, $b) & $Progress "Cerco i PC accesi... $a di $b" } |
-        Where-Object { $mine -notcontains $_.Ip })
-    & $Progress "Trovati $($found.Count) dispositivi, leggo i nomi..."
-
-    $lookups = @{}
-    foreach ($f in $found) { $lookups[$f.Ip] = [Net.Dns]::GetHostEntryAsync($f.Ip) }
-    if ($found.Count) { try { [void][Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($lookups.Values), 6000) } catch { } }
-    $names = @{}
-    foreach ($f in $found) {
-        $t = $lookups[$f.Ip]
-        if ([string]$t.Status -eq 'RanToCompletion' -and $t.Result.HostName -ne $f.Ip) { $names[$f.Ip] = $t.Result.HostName }
-    }
-
-    # Solo Kerberos: le credenziali non vengono mai inviate in NTLM a macchine sconosciute.
-    $targets = @($found | Where-Object { $_.Ports -contains 5985 -and $names[$_.Ip] } | ForEach-Object { $names[$_.Ip] } | Select-Object -Unique)
-    $results = @{}
-    if ($targets.Count) {
-        & $Progress "Controllo le patch su $($targets.Count) PC..."
-        $a = @{
-            ComputerName = $targets; ScriptBlock = $script:Collector; Authentication = 'Kerberos'; ThrottleLimit = 32
-            SessionOption = (New-PSSessionOption -OpenTimeout 10000 -OperationTimeout 60000 -MaxConnectionRetryCount 1)
-            ErrorAction = 'SilentlyContinue'
-        }
-        if ($Credential) { $a.Credential = $Credential }
-        foreach ($r in @(Invoke-Command @a)) { if ($r.Build) { $results[$r.PSComputerName] = $r } }
-    }
-
-    $i = 0
-    foreach ($f in $found) {
-        $i++
-        $name = [string]$names[$f.Ip]
-        if ($name -and $results.ContainsKey($name)) { Get-Verdict -Info $results[$name] -Address $f.Ip; continue }
-        & $Progress "Controllo i server web... $i di $($found.Count)"
-        $server = ''
-        foreach ($p in 80, 443) {
-            if ($f.Ports -contains $p) { $s = Get-WebServer $f.Ip $p; if ($s -match 'IIS' -or -not $server) { $server = $s } }
-        }
-        $why = 'Gestione remota (WinRM) non disponibile su questo dispositivo'
-        if ($f.Ports -contains 5985) {
-            $why = $(if ($name) { 'Accesso remoto non riuscito: di solito servono credenziali di amministratore del dominio' } else { 'Nome del PC non trovato nel DNS' })
-        }
-        New-Unverified $name $f.Ip $why $server
-    }
-}
-
 function Export-Report([object[]]$Results, [string]$Path) {
     if ([IO.Path]::GetExtension($Path) -eq '.csv') {
         $Results | Export-Csv -Path $Path -NoTypeInformation -Encoding UTF8 -Delimiter ';'
         return
     }
-    $color = @{ 'VULNERABILE' = '#f8b4b4'; 'DA AGGIORNARE' = '#ffe08a'; 'DA RIAVVIARE' = '#ffe08a'; 'OK' = '#b7e4c0'; 'NON VERIFICATO' = '#dddddd' }
+    $color = @{ 'VULNERABILE' = '#f8b4b4'; 'DA AGGIORNARE' = '#ffe08a'; 'DA RIAVVIARE' = '#ffe08a'; 'OK' = '#b7e4c0'; 'NON VERIFICATO' = '#dddddd'; 'ALTRO DISPOSITIVO' = '#ffffff' }
     $cols = 'Stato', 'PC', 'Indirizzo', 'Windows', 'IIS', 'NemesIIS', 'IIS2Bleed', 'UltimoAggiornamento', 'Dettagli', 'CosaFare'
     $rows = foreach ($r in $Results) {
         $cells = foreach ($c in $cols) { '<td>' + [Net.WebUtility]::HtmlEncode([string]$r.$c) + '</td>' }
@@ -338,4 +276,6 @@ function Export-Report([object[]]$Results, [string]$Path) {
     [IO.File]::WriteAllText($Path, $html, (New-Object Text.UTF8Encoding $true))
 }
 
-Export-ModuleMember -Function Invoke-LocalCheck, Invoke-NetworkCheck, Get-LocalNetwork, Expand-Network, Get-Verdict, Export-Report, Find-Hosts, Get-WebServer
+. (Join-Path $PSScriptRoot 'Rete.ps1')
+
+Export-ModuleMember -Function Get-WindowsIdentity, New-Unverified, Invoke-LocalCheck, Invoke-NetworkCheck, Get-LocalNetwork, Expand-Network, Get-Verdict, Export-Report, Find-Hosts, Get-WebServer
