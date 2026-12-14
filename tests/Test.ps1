@@ -36,6 +36,25 @@ foreach ($bad in '8.8.8.0/24', '10.0.0.0/8', 'ciao', '192.168.1.300/24') {
     $r = 'accettata'; try { [void]@(Expand-Network $bad) } catch { $r = 'rifiutata' }
     Check "Rete $bad" $r 'rifiutata'
 }
+function Dev($build, $server, $ports, $ttl) {
+    (New-Unverified @{ Ip = '10.0.0.9'; Name = 'X'; Build = $build; Samba = $false; Server = $server; Ports = $ports; Ttl = $ttl; Why = 'prova' }).Stato
+}
+Check 'Server 2012 R2 in rete con IIS'      (Dev 9600 'Microsoft-IIS/8.5' @(80, 445) 128) 'VULNERABILE'
+Check 'Windows 7 in rete'                   (Dev 7601 '' @(445) 128) 'DA AGGIORNARE'
+Check 'Server 2022 in rete'                 (Dev 20348 '' @(445) 128) 'NON VERIFICATO'
+Check 'PC con firewall chiuso'              (Dev 0 '' @() 128) 'NON VERIFICATO'
+Check 'Stampante'                           (Dev 0 'HP HTTP Server' @(80) 64) 'ALTRO DISPOSITIVO'
+$build = [Environment]::OSVersion.Version.Build
+foreach ($port in 445, 135) {
+    $id = Get-WindowsIdentity '127.0.0.1' $port
+    Check "Nome letto dalla porta $port" $id.Name $env:COMPUTERNAME
+    Check "Build letta dalla porta $port" ($id.Build -gt 0 -and $id.Build -le $build) 'True'
+}
+$m = Get-Module NemesiisCheck
+$local = & $m { & $script:Collector }; $wmi = & $m { & $script:WmiCollector }
+foreach ($k in 'Name', 'Build', 'Ubr', 'IsServer', 'Iis', 'IisRunning', 'AspNet', 'Net4', 'Net35', 'LastUpdate', 'Pending') {
+    Check "WMI uguale al controllo locale: $k" $wmi.$k $local.$k
+}
 $tmp = Join-Path $env:TEMP "nemesiis-test-$PID.html"
 Export-Report @([pscustomobject]@{ Stato = 'OK'; PC = '<script>x' }) $tmp
 Check 'Report senza HTML iniettato' ([IO.File]::ReadAllText($tmp).Contains('<script>')) 'False'
