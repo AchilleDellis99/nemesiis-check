@@ -21,16 +21,15 @@ Controlla solo reti tue o per cui hai il permesso.
 | Giallo | DA AGGIORNARE | IIS non è installato, o la parte vulnerabile non è attiva, ma mancano patch. Esegui Windows Update. |
 | Giallo | DA RIAVVIARE | Le patch ci sono, manca il riavvio. |
 | Verde | OK | Patch presenti per entrambe le falle. |
-| Grigio | NON VERIFICATO | Non è stato possibile leggere le patch. **Non vuol dire che sia sicuro.** |
+| Grigio | NON VERIFICATO | È o sembra un PC Windows, ma non è stato possibile leggere le patch. **Non vuol dire che sia sicuro.** |
+| Bianco | ALTRO DISPOSITIVO | Stampante, telefono, router, NAS o simile. Di solito si può ignorare. |
 
 ## Perché molti PC risultano grigi?
 
-Windows non permette di leggere le patch di un altro PC senza autorizzazione.
+Windows non permette di leggere le patch di un altro PC senza autorizzazione. Senza autorizzazione il programma può mostrare solo nome e versione di Windows, e solo se il firewall di quel PC lo consente.
 
 - **A casa o in un piccolo ufficio:** è normale. Copia la cartella su una chiavetta e usa **Controlla questo PC** su ogni computer. Inizia da quelli segnati "PRIORITA' ALTA".
-- **In azienda con un dominio:** avvia il programma con un utente amministratore dei PC, oppure spunta **Usa un altro utente amministratore**. Sui PC deve essere attiva la gestione remota (WinRM, porta 5985).
-
-Anche stampanti, telefoni e router compaiono in grigio: puoi ignorarli.
+- **In azienda con un dominio:** accedi a Windows con un utente amministratore dei PC e avvia il programma. Sui PC il firewall deve consentire WMI ("Strumentazione gestione Windows") oppure WinRM (porta 5985). L'opzione **Usa un altro utente amministratore** funziona solo con WinRM.
 
 ## Cosa controlla
 
@@ -52,7 +51,7 @@ Se un PC con IIS non ha l'aggiornamento Windows del 10/12/2026, compare anche un
 
 ## Per i tecnici
 
-Serve Windows PowerShell 5.1, già incluso in Windows 10/11 e Server 2016 o successivi. Le credenziali viaggiano solo con Kerberos, mai NTLM. Le soglie sono in cima a `src/NemesiisCheck.psm1`.
+Serve Windows PowerShell 5.1, già incluso in Windows 10/11 e Server 2016 o successivi. Le credenziali viaggiano solo con Kerberos, mai NTLM. Per riconoscere nome e versione, il programma apre una presentazione NTLM anonima sulle porte 445 o 135, senza inviare utenti o password. Le soglie sono in cima a `src/NemesiisCheck.psm1`.
 
 Test: `powershell -ExecutionPolicy Bypass -File tests\Test.ps1`
 
