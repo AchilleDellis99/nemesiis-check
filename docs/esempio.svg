@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 350" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#222222">
+<title>Esempio di risultato con PC inventati</title>
+<rect x="1" y="1" width="958" height="348" rx="8" fill="#ffffff" stroke="#999999"/>
+<text x="20" y="38" font-size="22" font-weight="600">I tuoi PC sono protetti da NemesIIS e IIS2Bleed?</text>
+<rect x="20" y="56" width="170" height="34" fill="#87cefa" stroke="#555555"/>
+<text x="105" y="78" text-anchor="middle">Controlla questo PC</text>
+<rect x="202" y="56" width="150" height="34" fill="#87cefa" stroke="#555555"/>
+<text x="277" y="78" text-anchor="middle">Controlla la rete</text>
+<rect x="364" y="56" width="120" height="34" fill="#f5f5f5" stroke="#555555"/>
+<text x="424" y="78" text-anchor="middle">Salva report</text>
+<g font-weight="600">
+<text x="30" y="122">Stato</text><text x="205" y="122">PC</text><text x="330" y="122">Windows</text><text x="530" y="122">IIS</text><text x="640" y="122">NemesIIS</text><text x="800" y="122">IIS2Bleed</text>
+</g>
+<rect x="20" y="134" width="920" height="38" fill="#f08080"/>
+<text x="30" y="158">VULNERABILE</text><text x="205" y="158">SRV-WEB</text><text x="330" y="158">Windows Server 2022</text><text x="530" y="158">Si, attivo</text><text x="640" y="158">PATCH MANCANTE</text><text x="800" y="158">PATCH MANCANTE</text>
+<rect x="20" y="174" width="920" height="38" fill="#f0e68c"/>
+<text x="30" y="198">DA AGGIORNARE</text><text x="205" y="198">PC-UFFICIO</text><text x="330" y="198">Windows 11</text><text x="530" y="198">No</text><text x="640" y="198">Patch presente</text><text x="800" y="198">PATCH MANCANTE</text>
+<rect x="20" y="214" width="920" height="38" fill="#dcdcdc"/>
+<text x="30" y="238">NON VERIFICATO</text><text x="205" y="238">PC-MAGAZZINO</text><text x="330" y="238">Windows</text><text x="530" y="238">?</text><text x="640" y="238">?</text><text x="800" y="238">?</text>
+<rect x="20" y="254" width="920" height="38" fill="#90ee90"/>
+<text x="30" y="278">OK</text><text x="205" y="278">PC-RECEPTION</text><text x="330" y="278">Windows 11</text><text x="530" y="278">No</text><text x="640" y="278">Patch presente</text><text x="800" y="278">Patch presente</text>
+<rect x="20" y="294" width="920" height="38" fill="#ffffff" stroke="#dddddd"/>
+<text x="30" y="318">ALTRO DISPOSITIVO</text><text x="205" y="318">STAMPANTE</text><text x="330" y="318">Non sembra Windows</text><text x="530" y="318">?</text><text x="640" y="318">?</text><text x="800" y="318">?</text>
+</svg>
