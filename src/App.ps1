@@ -41,12 +41,12 @@ $grid = New-Object Windows.Forms.DataGridView -Property @{
 $grid.DefaultCellStyle.WrapMode = 'True'
 $grid.ColumnHeadersHeightSizeMode = 'AutoSize'
 $columns = [ordered]@{ Stato = 'Stato'; PC = 'PC'; Indirizzo = 'Indirizzo'; Windows = 'Windows'; IIS = 'Server web IIS'; NemesIIS = 'NemesIIS'; IIS2Bleed = 'IIS2Bleed'; UltimoAggiornamento = 'Ultimo aggiornamento'; Dettagli = 'Dettagli'; CosaFare = 'Cosa fare' }
-$weights = 13, 10, 9, 13, 9, 10, 10, 12, 18, 18
+$weights = 12, 11, 11, 13, 9, 9, 9, 11, 17, 17
 $n = 0
 foreach ($k in $columns.Keys) { $i = $grid.Columns.Add($k, $columns[$k]); $grid.Columns[$i].FillWeight = $weights[$n++] }
 $form.Controls.AddRange(@($head, $lblNet, $txtNet, $chkCred, $status, $bar, $grid))
-$colors = @{ 'VULNERABILE' = 'LightCoral'; 'DA AGGIORNARE' = 'Khaki'; 'DA RIAVVIARE' = 'Khaki'; 'OK' = 'LightGreen'; 'NON VERIFICATO' = 'Gainsboro' }
-$order = @{ 'VULNERABILE' = 0; 'DA AGGIORNARE' = 1; 'DA RIAVVIARE' = 2; 'NON VERIFICATO' = 3; 'OK' = 4 }
+$colors = @{ 'VULNERABILE' = 'LightCoral'; 'DA AGGIORNARE' = 'Khaki'; 'DA RIAVVIARE' = 'Khaki'; 'OK' = 'LightGreen'; 'NON VERIFICATO' = 'Gainsboro'; 'ALTRO DISPOSITIVO' = 'White' }
+$order = @{ 'VULNERABILE' = 0; 'DA AGGIORNARE' = 1; 'DA RIAVVIARE' = 2; 'NON VERIFICATO' = 3; 'OK' = 4; 'ALTRO DISPOSITIVO' = 5 }
 
 function Set-Busy([bool]$busy) {
     foreach ($c in $btnLocal, $btnNet, $txtNet, $chkCred) { $c.Enabled = -not $busy }
@@ -76,7 +76,7 @@ $timer.Add_Tick({
     if (-not $script:Job.Handle.IsCompleted) { return }
     $timer.Stop()
     $problem = ''
-    try { $script:Results = @($script:Job.Ps.EndInvoke($script:Job.Handle) | Where-Object { $_.Stato } | Sort-Object { $order[$_.Stato] }, PC) }
+    try { $script:Results = @($script:Job.Ps.EndInvoke($script:Job.Handle) | Where-Object { $_.Stato } | Sort-Object { $order[$_.Stato] }, { $_.IIS -notlike 'Si*' }, { $_.Windows -like 'Forse*' }, { $v = $null; [void][version]::TryParse($_.Indirizzo, [ref]$v); $v }) }
     catch { $problem = $_.Exception.GetBaseException().Message }
     if (-not $script:Results.Count -and -not $problem) { $problem = 'nessun dato ricevuto. ' + ($script:Job.Ps.Streams.Error | Select-Object -First 1) }
     $script:Job.Ps.Dispose()
@@ -89,8 +89,8 @@ $timer.Add_Tick({
     if ($problem) { $status.Text = "Controllo non riuscito: $problem" }
     else {
         $c = @{}; foreach ($r in $script:Results) { $c[$r.Stato] = 1 + $c[$r.Stato] }
-        $status.Text = 'Finito. Vulnerabili: {0}   Da aggiornare/riavviare: {1}   Non verificati: {2}   OK: {3}' -f `
-            [int]$c['VULNERABILE'], ([int]$c['DA AGGIORNARE'] + [int]$c['DA RIAVVIARE']), [int]$c['NON VERIFICATO'], [int]$c['OK']
+        $status.Text = 'Finito. Vulnerabili: {0}   Da aggiornare/riavviare: {1}   Non verificati: {2}   OK: {3}   Altri dispositivi: {4}' -f `
+            [int]$c['VULNERABILE'], ([int]$c['DA AGGIORNARE'] + [int]$c['DA RIAVVIARE']), [int]$c['NON VERIFICATO'], [int]$c['OK'], [int]$c['ALTRO DISPOSITIVO']
     }
     Set-Busy $false
 })
